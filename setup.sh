@@ -3,7 +3,7 @@
 #   bash setup.sh                 # everything (or: ./setup.sh)
 #   bash setup.sh tools           # one phase, e.g. only install dev tools
 #   bash setup.sh base chsh inject  # ...or combine phases
-# Phases: base chsh tools link inject kanata easyeffects submodules
+# Phases: base chsh tools link inject easyeffects sshd submodules
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,7 +91,6 @@ link_configs() {
   ln -sfn "$DOTFILES_DIR/tmux.conf" "$HOME/.tmux.conf"
   mkdir -p "$HOME/.config/zsh" && ln -sfn "$DOTFILES_DIR/shell/framework/zimrc" "$HOME/.config/zsh/zimrc"
   mkdir -p "$HOME/.local/bin"
-  ln -sfn "$DOTFILES_DIR/system/linux/fix-touchpad" "$HOME/.local/bin/fix-touchpad"
   git config --global core.excludesfile "$DOTFILES_DIR/git/.gitignore"
 }
 
@@ -106,33 +105,7 @@ inject_shell() {
   append_once "$HOME/.zprofile" "source \"$DOTFILES_DIR/shell/zprofile.sh\""
 }
 
-# 6. Kanata keymapper (Linux only).
-install_kanata() {
-  [[ "$OS" == "Linux" ]] || { echo "⏭ kanata: Linux only, skipping"; return 0; }
-  local kdir="$DOTFILES_DIR/system/linux/kanata"
-  if [[ ! -x /usr/local/bin/kanata ]]; then
-    local zip="$(mktemp -d)/kanata.zip"
-    curl -fsSL -o "$zip" "$(curl -fsSL https://api.github.com/repos/jtroo/kanata/releases/latest \
-      | grep -o 'https://[^"]*linux-binaries-x64.zip')"
-    local ext="$(dirname "$zip")/ext"
-    unzip -oq "$zip" -d "$ext"
-    sudo install -m755 "$ext/kanata_linux_x64" /usr/local/bin/kanata
-  fi
-  sudo groupadd uinput 2>/dev/null || true
-  sudo usermod -aG input,uinput "$USER" 2>/dev/null || true
-  sudo mkdir -p /etc/kanata
-  sudo ln -sfn "$kdir/config.kbd" /etc/kanata/config.kbd
-  sudo ln -sfn "$kdir/kanata.service" /etc/systemd/system/kanata.service
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now kanata
-  # GNOME: Super+Space = Overview (kanata gửi Super+Space từ layer cmd)
-  command -v gsettings >/dev/null && gsettings set org.gnome.shell.keybindings toggle-overview "['<Super>space']" || true
-  # Clipboard Indicator: Super+C (kanata gửi Super+C thật từ phím ` trong layer cmd)
-  local cischema="$HOME/.local/share/gnome-shell/extensions/clipboard-indicator@tudmotu.com/schemas"
-  [ -d "$cischema" ] && GSETTINGS_SCHEMA_DIR="$cischema" gsettings set org.gnome.shell.extensions.clipboard-indicator toggle-menu "['<Super>c']" || true
-}
-
-# 7. EasyEffects EQ (Linux only): bù tông màu cho DAC USB rẻ tiền (hub tai nghe).
+# 6. EasyEffects EQ (Linux only): bù tông màu cho DAC USB rẻ tiền (hub tai nghe).
 #    Cài app, đặt preset EQ + autoload-fallback cho mọi output device, autostart service mode.
 install_easyeffects() {
   [[ "$OS" == "Linux" ]] || { echo "⏭ easyeffects: Linux only, skipping"; return 0; }
@@ -166,6 +139,11 @@ install_easyeffects() {
   fi
 }
 
+# 7. sshd hardening (Linux + macOS): no password login + chỉ nhận SSH qua Tailscale.
+harden_sshd() {
+  bash "$DOTFILES_DIR/system/ssh-harden.sh"
+}
+
 # 8. Git submodules.
 init_submodules() {
   git -C "$DOTFILES_DIR" submodule update --recursive --init
@@ -180,10 +158,10 @@ dispatch() {
     tools)      install_tools ;;
     link)       link_configs ;;
     inject)     inject_shell ;;
-    kanata)     install_kanata ;;
     easyeffects) install_easyeffects ;;
+    sshd)       harden_sshd ;;
     submodules) init_submodules ;;
-    *) echo "❌ unknown phase: $1"; echo "usage: $0 [base chsh tools link inject kanata easyeffects submodules]..."; exit 1 ;;
+    *) echo "❌ unknown phase: $1"; echo "usage: $0 [base chsh tools link inject easyeffects sshd submodules]..."; exit 1 ;;
   esac
 }
 
@@ -193,8 +171,8 @@ if [[ $# -eq 0 ]]; then
   install_tools
   link_configs
   inject_shell
-  install_kanata
   install_easyeffects
+  harden_sshd
   init_submodules
 else
   for phase in "$@"; do dispatch "$phase"; done
