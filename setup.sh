@@ -193,7 +193,6 @@ if [[ $# -eq 0 ]]; then
   install_tools
   link_configs
   inject_shell
-  install_easyeffects
   harden_sshd
   init_submodules
   setup_claude
