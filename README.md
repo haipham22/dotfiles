@@ -76,6 +76,18 @@ curl -sS https://starship.rs/install.sh | sh
 git config --global core.excludesfile ~/Workspaces/dotfiles/git/.gitignore
 ```
 
+### 5. Claude Code Statusline
+
+Renders the Claude Code statusline with real [Starship](https://starship.rs/) via
+[vendored starship-claude](https://github.com/martinemde/starship-claude): model, git,
+session duration, context bar, weekly usage bar, tool counts (from transcript),
+project counts (CLAUDE.md/rules/MCPs/hooks), CPU/RAM. Expensive parts are cached in
+`$TMPDIR/claude-statusline-*` (sysinfo 5s, tools 3s) to keep renders fast.
+
+```bash
+bash setup.sh claude   # symlinks + writes statusLine into ~/.claude/settings.json (idempotent)
+```
+
 ## Project Structure
 
 ```
@@ -90,6 +102,12 @@ dotfiles/
 │       └── functions.sh # Custom functions
 ├── git/
 │   └── .gitignore       # Global git ignores
+├── claude/
+│   ├── bin/
+│   │   ├── statusline           # Statusline entry (Orca hook + starship-claude)
+│   │   ├── starship-claude      # Vendored from martinemde/starship-claude
+│   │   └── statusline-parts     # Duration / context bar / counts / CPU+RAM
+│   └── starship-claude.toml     # Statusline layout
 ├── system/
 │   └── mac/
 │       ├── Brewfile     # Homebrew bundle

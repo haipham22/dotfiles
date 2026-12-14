@@ -3,7 +3,7 @@
 #   bash setup.sh                 # everything (or: ./setup.sh)
 #   bash setup.sh tools           # one phase, e.g. only install dev tools
 #   bash setup.sh base chsh inject  # ...or combine phases
-# Phases: base chsh tools link inject easyeffects sshd submodules
+# Phases: base chsh tools link inject easyeffects sshd submodules claude
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -149,6 +149,27 @@ init_submodules() {
   git -C "$DOTFILES_DIR" submodule update --recursive --init
 }
 
+# 9. Claude Code statusline: vendored starship-claude + symlinks + settings.
+#    Safe to re-run; only the statusLine key in ~/.claude/settings.json is touched.
+setup_claude() {
+  mkdir -p "$HOME/.local/bin" "$HOME/.claude"
+  ln -sfn "$DOTFILES_DIR/claude/bin/starship-claude" "$HOME/.local/bin/starship-claude"
+  ln -sfn "$DOTFILES_DIR/claude/bin/statusline-parts" "$HOME/.local/bin/statusline-parts"
+  ln -sfn "$DOTFILES_DIR/claude/starship-claude.toml" "$HOME/.claude/starship.toml"
+  if [ ! -f "$HOME/.claude/settings.json" ]; then
+    echo "⚠️  ~/.claude/settings.json not found, skipping statusLine setup"
+    return 0
+  fi
+  local tmp
+  tmp=$(mktemp)
+  jq --arg cmd "$DOTFILES_DIR/claude/bin/statusline" \
+    '.statusLine = {type: "command", command: $cmd}' \
+    "$HOME/.claude/settings.json" > "$tmp" &&
+    mv "$tmp" "$HOME/.claude/settings.json" ||
+    { rm -f "$tmp"; echo "❌ failed to update ~/.claude/settings.json"; return 1; }
+  echo "✅ Claude statusline -> $DOTFILES_DIR/claude/bin/statusline"
+}
+
 # Subcommands (run individually): base chsh tools link inject submodules
 # No args -> run all in order.
 dispatch() {
@@ -161,7 +182,8 @@ dispatch() {
     easyeffects) install_easyeffects ;;
     sshd)       harden_sshd ;;
     submodules) init_submodules ;;
-    *) echo "❌ unknown phase: $1"; echo "usage: $0 [base chsh tools link inject easyeffects sshd submodules]..."; exit 1 ;;
+    claude)     setup_claude ;;
+    *) echo "❌ unknown phase: $1"; echo "usage: $0 [base chsh tools link inject easyeffects sshd submodules claude]..."; exit 1 ;;
   esac
 }
 
@@ -174,6 +196,7 @@ if [[ $# -eq 0 ]]; then
   install_easyeffects
   harden_sshd
   init_submodules
+  setup_claude
 else
   for phase in "$@"; do dispatch "$phase"; done
 fi

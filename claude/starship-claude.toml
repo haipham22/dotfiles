@@ -1,0 +1,82 @@
+# Claude Code statusline config for the vendored starship-claude script.
+# Layout (from target screenshot):
+#   [Opus 5.5] | carxrental-viper git:(main*) | 🕐 <1m
+#   Context ▓▓░░░░░░░░ 0%
+#   2 CLAUDE.md | 18 rules | 3 MCPs | 19 hooks
+#   CPU 13% | RAM 47.3/96G
+#   ▸▸ auto mode on (shift+tab to cycle) · ← for agents
+"$schema" = "https://starship.rs/config-schema.json"
+
+palette = "claude"
+add_newline = false
+
+format = '''
+${env_var.CLAUDE_MODEL_DISPLAY_NAME}[](fg:sep) | [](fg:sep)$directory[](fg:sep) $git_branch$git_status${custom.gitdirty}[](fg:sep) | 🕐 ${custom.duration}
+[](bold fg:white)Context [](bold fg:white)${custom.context}   ${custom.usage}
+[](fg:white)${custom.counts}
+${custom.tools}
+[](fg:white)${custom.sysinfo}
+[](fg:accent)▸▸ auto mode on[](fg:sep)[ \(shift+tab to cycle\)](fg:sep)'''
+
+[palettes.claude]
+model = "white"
+dir = "cyan"
+git = "red"
+branch = "white"
+sep = "244"
+label = "white"
+accent = "yellow"
+
+[env_var.CLAUDE_MODEL_DISPLAY_NAME]
+variable = "CLAUDE_MODEL_DISPLAY_NAME"
+format = '[\[$env_value\]](bold fg:model)'
+
+[directory]
+format = '[$path](fg:dir)'
+truncation_length = 1
+truncate_to_repo = true
+
+[git_branch]
+symbol = ""
+format = '[git:\(](fg:git)[$branch](bold white)'
+
+[git_status]
+format = '([$all_status$ahead_behind\)](fg:git))'
+
+[custom.duration]
+command = '${CLAUDE_PARTS:-$HOME/.local/bin/statusline-parts} duration'
+format = '[$output](fg:sep)'
+when = true
+
+[custom.context]
+command = '${CLAUDE_PARTS:-$HOME/.local/bin/statusline-parts} context'
+format = '$output'
+when = true
+
+[custom.usage]
+command = '${CLAUDE_PARTS:-$HOME/.local/bin/statusline-parts} usage'
+format = '$output'
+when = true
+
+[custom.tools]
+command = '${CLAUDE_PARTS:-$HOME/.local/bin/statusline-parts} tools'
+format = '$output'
+when = true
+ignore_timeout = true
+
+[custom.gitdirty]
+command = 'printf "Git status"'
+when = 'test -n "$(git status --porcelain 2>/dev/null)"'
+format = '[ | $output](fg:sep)'
+
+[custom.counts]
+command = '${CLAUDE_PARTS} counts'
+format = '[$output](fg:white)'
+when = true
+
+[custom.sysinfo]
+command = '${CLAUDE_PARTS} sysinfo'
+format = '[$output](fg:white)'
+when = true
+ignore_timeout = true
+timeout = 2000

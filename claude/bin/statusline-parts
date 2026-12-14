@@ -1,0 +1,177 @@
+#!/bin/sh
+# Extra statusline parts not present in the Claude Code payload:
+# session duration, context bar, project counts, CPU/RAM.
+# Called by starship custom modules in claude/starship-claude.toml via $CLAUDE_PARTS.
+set -u
+
+part="${1:-}"
+
+is_num() { case $1 in ''|*[!0-9]*) return 1 ;; esac; return 0; }
+
+# Statusline refreshes far more often than CPU/RAM or tool counts change,
+# and sysinfo costs ~2s (top -l 2). Cache expensive parts to avoid render pile-ups.
+cached() {  # <cache-name> <ttl-sec> <cmd...>
+  cachefile="${TMPDIR:-/tmp}/claude-statusline-$1"
+  ttl=$2
+  shift 2
+  now=$(date +%s)
+  if [ -f "$cachefile" ]; then
+    mt=$(stat -f %m "$cachefile" 2>/dev/null) || mt=$(stat -c %Y "$cachefile" 2>/dev/null) || mt=0
+    [ -n "$mt" ] && [ $((now - mt)) -lt "$ttl" ] && {
+      cat "$cachefile"
+      return 0
+    }
+  fi
+  out=$("$@") || return 0
+  [ -n "$out" ] || return 0
+  printf '%s' "$out" > "$cachefile.$$"
+  mv -f "$cachefile.$$" "$cachefile"
+  printf '%s' "$out"
+}
+
+duration() {
+  ms=${CLAUDE_TOTAL_DURATION_MS:-0}
+  is_num "$ms" || ms=0
+  if [ "$ms" -lt 60000 ]; then
+    printf '<1m'
+  elif [ "$ms" -lt 3600000 ]; then
+    printf '%sm' $((ms / 60000))
+  else
+    printf '%dh %dm' $((ms / 3600000)) $(((ms % 3600000) / 60000))
+  fi
+}
+
+# Bar scaled to the 80% compact point; green <40, yellow 40-59, red 60+.
+context() {
+  p=${CLAUDE_PERCENT_RAW:-0}
+  is_num "$p" || p=0
+  total=10
+  filled=$((p * total / 80))
+  [ "$filled" -gt "$total" ] && filled=$total
+  empty=$((total - filled))
+  bar=
+  i=0
+  while [ "$i" -lt "$filled" ]; do bar="${bar}▓"; i=$((i + 1)); done
+  i=0
+  while [ "$i" -lt "$empty" ]; do bar="${bar}░"; i=$((i + 1)); done
+  if [ "$p" -ge 60 ]; then
+    color='\033[31m'
+  elif [ "$p" -ge 40 ]; then
+    color='\033[33m'
+  else
+    color='\033[32m'
+  fi
+  printf '%b%s %s%%\033[0m' "$color" "$bar" "$p"
+}
+
+counts() {
+  dir=${CLAUDE_WORKSPACE_PROJECT_DIR:-${CLAUDE_WORKSPACE_CURRENT_DIR:-${CLAUDE_CWD:-}}}
+  [ -n "$dir" ] || return 0
+  claude_md=$(find "$dir" -maxdepth 3 \( -name node_modules -o -name .git \) -prune -o -name CLAUDE.md -print 2>/dev/null | wc -l | tr -d ' ')
+  rules=0
+  [ -d "$dir/.claude/rules" ] && rules=$(find "$dir/.claude/rules" -type f 2>/dev/null | wc -l | /usr/bin/env tr -d ' ')
+  mcp=$(jq '(.mcpServers // {}) | length' "$dir/.mcp.json" 2>/dev/null) || mcp=0
+  is_num "$mcp" || mcp=0
+  global_mcp=$(jq '(.mcpServers // {}) | length' "$HOME/.claude.json" 2>/dev/null) || global_mcp=0
+  is_num "$global_mcp" || global_mcp=0
+  hooks=$(jq '[.hooks[][].hooks[]?] | length' "$HOME/.claude/settings.json" 2>/dev/null) || hooks=0
+  is_num "$hooks" || hooks=0
+  printf '%s CLAUDE.md | %s rules | %s MCPs | %s hooks' "$claude_md" "$rules" "$((mcp + global_mcp))" "$hooks"
+}
+
+# Rate-limit bar for one window; green <50, yellow 50-79, red 80+.
+rate_bar() {  # <label> <raw-pct> <formatted "X% (remaining)">
+  raw=$2
+  [ -n "$raw" ] && [ "$raw" != "null" ] || return 0
+  p=${raw%.*}
+  is_num "$p" || return 0
+  total=10
+  filled=$((p * total / 100))
+  [ "$filled" -gt "$total" ] && filled=$total
+  empty=$((total - filled))
+  bar=
+  i=0
+  while [ "$i" -lt "$filled" ]; do bar="${bar}▓"; i=$((i + 1)); done
+  i=0
+  while [ "$i" -lt "$empty" ]; do bar="${bar}░"; i=$((i + 1)); done
+  if [ "$p" -ge 80 ]; then
+    color='\033[31m'
+  elif [ "$p" -ge 50 ]; then
+    color='\033[33m'
+  else
+    color='\033[32m'
+  fi
+  rem=${3#*\(}
+  rem=${rem%%\)*}
+  [ "$rem" = "$3" ] && rem=
+  printf '%s %b%s\033[0m \033[38;5;244m%s%%' "$1" "$color" "$bar" "$p"
+  [ -n "$rem" ] && printf ' (resets in %s)' "$rem"
+  printf '\033[0m'
+}
+
+usage() {
+  h5=$(rate_bar 5h "${CLAUDE_RATE_5H_RAW:-}" "${CLAUDE_RATE_5H:-}")
+  d7=$(rate_bar weekly "${CLAUDE_RATE_7D_RAW:-}" "${CLAUDE_RATE_7D:-}")
+  [ -n "$h5" ] || [ -n "$d7" ] || return 0
+  sep=
+  [ -n "$h5" ] && [ -n "$d7" ] && sep=' \033[38;5;244m|\033[0m '
+  printf 'Usage: %s%b%s' "$h5" "$sep" "$d7"
+}
+
+# Top tool calls parsed from the session transcript.
+tools() {
+  [ -n "${CLAUDE_TRANSCRIPT_PATH:-}" ] && [ -f "$CLAUDE_TRANSCRIPT_PATH" ] || return 0
+  out=$(jq -rs '
+    [.[] | .message.content[]? | select(.type == "tool_use") | .name]
+    | sort_by(.) | group_by(.) | map({name: .[0], count: length})
+    | sort_by(-.count) as $all
+    | (($all[:4] | map("\(.name) \(.count)"))
+      + (if ($all | length) > 4 then ["MORE \(($all | length) - 4)"] else [] end))
+    | .[]
+  ' "$CLAUDE_TRANSCRIPT_PATH" 2>/dev/null) || return 0
+  [ -n "$out" ] || return 0
+  printf '%s\n' "$out" | awk -v GRN='\033[32m' -v CYN='\033[36m' -v DIM='\033[38;5;244m' -v RST='\033[0m' '{
+    if ($1 == "MORE") {
+      printf " %s+%s more%s", DIM, $2, RST
+    } else {
+      if (seen++) printf " %s|%s ", DIM, RST
+      printf "%s✓%s %s%s%s %s×%s%s", GRN, RST, CYN, $1, RST, DIM, $2, RST
+    }
+  }'
+}
+
+sysinfo() {
+  case "$(uname -s)" in
+  Darwin)
+    # 2nd top sample = instantaneous usage (1st is since-boot average).
+    cpu=$(top -l 2 -n 0 2>/dev/null | awk '/^CPU usage/ {u = $3; s = $5} END {printf "%.0f", u + s}')
+    used=$(vm_stat 2>/dev/null | awk -v ps="$(pagesize 2>/dev/null || getconf PAGESIZE)" '
+      /Pages active/ {a = $NF}
+      /Pages wired down/ {w = $NF}
+      /Pages occupied by compressor/ {c = $NF}
+      END {gsub(/\./, "", a); gsub(/\./, "", w); gsub(/\./, "", c); printf "%.1f", (a + w + c) * ps / 1073741824}')
+    total=$(sysctl -n hw.memsize 2>/dev/null | awk '{printf "%.0f", $1 / 1073741824}')
+    ;;
+  Linux)
+    read -r _ u1 n1 s1 i1 _ </proc/stat 2>/dev/null
+    sleep 0.5
+    read -r _ u2 n2 s2 i2 _ </proc/stat 2>/dev/null
+    busy=$(( (u2 + s2) - (u1 + s1) ))
+    total=$(( (u2 + n2 + s2 + i2) - (u1 + n1 + s1 + i1) ))
+    [ "$total" -gt 0 ] && cpu=$((100 * busy / total)) || cpu=0
+    used=$(awk '/MemTotal/ {t = $2} /MemAvailable/ {a = $2} END {printf "%.1f", (t - a) / 1048576}' /proc/meminfo 2>/dev/null)
+    total=$(awk '/MemTotal/ {printf "%.0f", $2 / 1048576}' /proc/meminfo 2>/dev/null)
+    ;;
+  esac
+  printf 'CPU %s%% | RAM %s/%sG' "${cpu:-?}" "${used:-?}" "${total:-?}"
+}
+
+case "$part" in
+duration) duration ;;
+context) context ;;
+usage) usage ;;
+tools) cached tools 3 tools ;;
+counts) counts ;;
+sysinfo) cached sysinfo 5 sysinfo ;;
+*) exit 1 ;;
+esac

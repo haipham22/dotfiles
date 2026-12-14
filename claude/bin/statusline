@@ -1,0 +1,16 @@
+#!/bin/sh
+# Claude Code statusline entrypoint: Orca hook passthrough + vendored starship-claude.
+# settings.json statusLine.command points here.
+set -u
+
+payload=$(cat)
+
+# Keep Orca's status integration alive (its script prints nothing).
+orca="$HOME/.orca/agent-hooks/claude-statusline.sh"
+[ -x "$orca" ] && printf '%s' "$payload" | /bin/sh "$orca" >/dev/null 2>&1
+
+self=$(readlink -f "$0" 2>/dev/null) || self="$0"
+dotfiles_dir=$(cd "$(dirname "$self")/../.." && pwd)
+
+export CLAUDE_PARTS="$dotfiles_dir/claude/bin/statusline-parts"
+printf '%s' "$payload" | "$dotfiles_dir/claude/bin/starship-claude"

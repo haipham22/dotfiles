@@ -8,6 +8,7 @@ link:       ; @bash "$(CURDIR)/setup.sh" link
 inject:     ; @bash "$(CURDIR)/setup.sh" inject
 sshd:       ; @bash "$(CURDIR)/setup.sh" sshd
 submodules: ; @bash "$(CURDIR)/setup.sh" submodules
+claude:     ; @bash "$(CURDIR)/setup.sh" claude
 
 fix-zim:
 	@echo "🔧 Fixing zimfw completion issues..."
