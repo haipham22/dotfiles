@@ -23,6 +23,10 @@ fi
 unset _comps 2>/dev/null
 (( $+functions[compinit] )) && { unfunction compinit; autoload -Uz compinit }
 
+# Keep the completion dump out of $HOME.
+zstyle ':zim:completion' dumpfile "${XDG_CACHE_HOME:-${HOME}/.cache}/zsh/zcompdump"
+[[ -d ${XDG_CACHE_HOME:-${HOME}/.cache}/zsh ]] || mkdir -p ${XDG_CACHE_HOME:-${HOME}/.cache}/zsh
+
 # Initialize modules.
 source ${ZIM_HOME}/init.zsh
 _ZIM_INITIALIZED=1
