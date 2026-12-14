@@ -1,5 +1,5 @@
 # Primary entry is setup.sh (works without make). `make init` wraps it for convenience.
-# Run individual phases: make tools | base | chsh | link | inject | sshd | submodules
+# Run individual phases: make tools | base | chsh | link | inject | easyeffects | sshd | submodules | claude
 init:       ; @bash "$(CURDIR)/setup.sh"
 base:       ; @bash "$(CURDIR)/setup.sh" base
 chsh:       ; @bash "$(CURDIR)/setup.sh" chsh
