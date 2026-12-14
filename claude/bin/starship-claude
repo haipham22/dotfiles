@@ -163,13 +163,14 @@ if command -v jq >/dev/null 2>&1 && [ -n "$payload" ]; then
       (.rate_limits.five_hour.used_percentage // ""),               # 24
       (.rate_limits.seven_day.used_percentage // ""),               # 25
       (.rate_limits.five_hour.resets_at // ""),                     # 26
-      (.rate_limits.seven_day.resets_at // "")                      # 27
+      (.rate_limits.seven_day.resets_at // ""),                     # 27
+      (.effort.level // "")                                         # 28 (local patch: effort)
     ] | .[]
   ')"
 
   # Parse jq output into an array (one element per line)
   # Initialize with defaults to handle partial/failed jq output
-  values=("" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "")
+  values=("" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "")
 
   # Only parse if jq produced output
   if [ -n "$jq_output" ]; then
@@ -212,6 +213,7 @@ if command -v jq >/dev/null 2>&1 && [ -n "$payload" ]; then
   export CLAUDE_RATE_7D_RAW="${values[25]:-}"
   export CLAUDE_RATE_5H_RESETS="${values[26]:-}"
   export CLAUDE_RATE_7D_RESETS="${values[27]:-}"
+  export CLAUDE_EFFORT="${values[28]:-}"
 
   raw_model="${values[22]:-}"
   dir="${values[23]:-}"

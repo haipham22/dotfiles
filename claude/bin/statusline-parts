@@ -8,10 +8,13 @@ part="${1:-}"
 
 is_num() { case $1 in ''|*[!0-9]*) return 1 ;; esac; return 0; }
 
-# [Model] bracket colored by model family: opus magenta, sonnet cyan, haiku green.
+# [Model · effort] bracket colored by model family: opus magenta, sonnet cyan, haiku green.
 model() {
   name=${CLAUDE_MODEL_DISPLAY_NAME:-}
   [ -n "$name" ] || return 0
+  case "$name" in
+  *"[1m]") name="${name%"[1m]"}" ;;
+  esac
   low=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')
   case "$low" in
   *opus*) color='\033[1;35m' ;;
@@ -19,7 +22,8 @@ model() {
   *haiku*) color='\033[1;32m' ;;
   *) color='\033[1;97m' ;;
   esac
-  printf '%b[%s]\033[0m' "$color" "$name"
+  effort=${CLAUDE_EFFORT:-}
+  printf '%b[%s%b]\033[0m' "$color" "$name" "${effort:+ \033[38;5;244m· $effort}"
 }
 
 # Statusline refreshes far more often than CPU/RAM or tool counts change,
