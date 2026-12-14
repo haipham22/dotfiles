@@ -8,6 +8,20 @@ part="${1:-}"
 
 is_num() { case $1 in ''|*[!0-9]*) return 1 ;; esac; return 0; }
 
+# [Model] bracket colored by model family: opus magenta, sonnet cyan, haiku green.
+model() {
+  name=${CLAUDE_MODEL_DISPLAY_NAME:-}
+  [ -n "$name" ] || return 0
+  low=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')
+  case "$low" in
+  *opus*) color='\033[1;35m' ;;
+  *sonnet*) color='\033[1;36m' ;;
+  *haiku*) color='\033[1;32m' ;;
+  *) color='\033[1;97m' ;;
+  esac
+  printf '%b[%s]\033[0m' "$color" "$name"
+}
+
 # Statusline refreshes far more often than CPU/RAM or tool counts change,
 # and sysinfo costs ~2s (top -l 2). Cache expensive parts to avoid render pile-ups.
 cached() {  # <cache-name> <ttl-sec> <cmd...>
@@ -167,6 +181,7 @@ sysinfo() {
 }
 
 case "$part" in
+model) model ;;
 duration) duration ;;
 context) context ;;
 usage) usage ;;

@@ -11,7 +11,7 @@ palette = "claude"
 add_newline = false
 
 format = '''
-${env_var.CLAUDE_MODEL_DISPLAY_NAME}[](fg:sep) | [](fg:sep)$directory[](fg:sep) $git_branch$git_status${custom.gitdirty}[](fg:sep) | 🕐 ${custom.duration}
+${custom.model}[](fg:sep) | [](fg:sep)$directory[](fg:sep) $git_branch$git_status${custom.gitdirty}[](fg:sep) | 🕐 ${custom.duration}
 [](bold fg:white)Context [](bold fg:white)${custom.context}   ${custom.usage}
 [](fg:white)${custom.counts}
 ${custom.tools}
@@ -27,9 +27,10 @@ sep = "244"
 label = "white"
 accent = "yellow"
 
-[env_var.CLAUDE_MODEL_DISPLAY_NAME]
-variable = "CLAUDE_MODEL_DISPLAY_NAME"
-format = '[\[$env_value\]](bold fg:model)'
+[custom.model]
+command = '${CLAUDE_PARTS:-$HOME/.local/bin/statusline-parts} model'
+format = '$output'
+when = true
 
 [directory]
 format = '[$path](fg:dir)'
