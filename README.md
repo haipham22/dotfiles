@@ -125,7 +125,7 @@ dotfiles/
 | General | `pn=pnpm`, `ll='ls -l'`, `cls=clear` |
 | Git | `gst`, `gpl`, `gph`, `gco`, `gad`, `gcm`, etc. |
 | Docker | `dcp=docker compose`, `dcpu`, `dcpud`, `dcpe`, `dcpd` |
-| Claude | `ccc`, `cccm` |
+| Claude | `ccl`, `cccm` |
 
 ### Functions (shell/inc/functions.sh)
 

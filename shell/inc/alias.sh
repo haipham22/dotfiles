@@ -33,7 +33,7 @@ alias dcpd="docker compose down"
 alias dcpdv="docker compose down -v"
 
 # claude
-alias ccc="claude --dangerously-skip-permissions"
+alias ccl="claude --dangerously-skip-permissions"
 alias cccad="claude --model sonnet --advisor opus --dangerously-skip-permissions"
 alias cccm="claude --dangerously-skip-permissions --teammate-mode=tmux"
 
