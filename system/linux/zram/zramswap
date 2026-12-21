@@ -1,0 +1,7 @@
+# /etc/default/zramswap — zram-tools (zramswap.service). Installed by `setup.sh zram`.
+# zstd: nén tốt hơn lz4 ~30-50%, CPU dư thừa trên máy nhiều core.
+ALGO=zstd
+# % MemTotal (kích thước dữ liệu chưa nén); ưu tiên hơn SIZE (MiB).
+PERCENT=50
+# Cao hơn /swap.img (-1) -> chỉ tràn ra disk khi zram đầy.
+PRIORITY=100

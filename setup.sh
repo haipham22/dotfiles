@@ -3,7 +3,7 @@
 #   bash setup.sh                 # everything (or: ./setup.sh)
 #   bash setup.sh tools           # one phase, e.g. only install dev tools
 #   bash setup.sh base chsh inject  # ...or combine phases
-# Phases: base chsh tools link inject easyeffects sshd submodules claude
+# Phases: base chsh tools link inject easyeffects zram sshd submodules claude
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -139,6 +139,40 @@ install_easyeffects() {
   fi
 }
 
+# 6b. zram swap (Ubuntu/Debian only; macOS tự lo, SteamOS có zram riêng).
+#     Dùng zram-tools (zramswap.service); tắt zram-generator mặc định của Ubuntu vì 2 bên tranh /dev/zram0.
+setup_zram() {
+  [[ "$OS" == "Linux" ]] || { echo "⏭ zram: Linux only, skipping"; return 0; }
+  is_steamos && { echo "⏭ zram: SteamOS manages its own zram, skipping"; return 0; }
+  have apt-get || { echo "⏭ zram: apt-based distro only, skipping"; return 0; }
+  local src="$DOTFILES_DIR/system/linux/zram" changed=0 f dst
+  dpkg -s zram-tools >/dev/null 2>&1 || { sudo apt-get install -y zram-tools; changed=1; }
+
+  for f in zramswap:/etc/default/zramswap 99-zram.conf:/etc/sysctl.d/99-zram.conf; do
+    dst="${f#*:}"
+    if ! cmp -s "$src/${f%%:*}" "$dst"; then
+      sudo install -m 644 "$src/${f%%:*}" "$dst"
+      changed=1
+    fi
+  done
+  sudo sysctl -q -p /etc/sysctl.d/99-zram.conf
+
+  # File rỗng trong /etc đè /usr/lib/systemd/zram-generator.conf -> generator không tạo zram0.
+  if [[ ! -e /etc/systemd/zram-generator.conf || -s /etc/systemd/zram-generator.conf ]]; then
+    sudo truncate -s 0 /etc/systemd/zram-generator.conf
+    sudo systemctl stop dev-zram0.swap systemd-zram-setup@zram0.service 2>/dev/null || true
+    sudo systemctl daemon-reload
+    changed=1
+  fi
+
+  sudo systemctl enable --quiet zramswap
+  # Restart = swapoff zram (đẩy data về RAM) -> chỉ làm khi cần.
+  if (( changed )) || ! systemctl is-active --quiet zramswap; then
+    sudo systemctl restart zramswap
+  fi
+  zramctl
+}
+
 # 7. sshd hardening (Linux + macOS): no password login + chỉ nhận SSH qua Tailscale.
 harden_sshd() {
   bash "$DOTFILES_DIR/system/ssh-harden.sh"
@@ -180,10 +214,11 @@ dispatch() {
     link)       link_configs ;;
     inject)     inject_shell ;;
     easyeffects) install_easyeffects ;;
+    zram)       setup_zram ;;
     sshd)       harden_sshd ;;
     submodules) init_submodules ;;
     claude)     setup_claude ;;
-    *) echo "❌ unknown phase: $1"; echo "usage: $0 [base chsh tools link inject easyeffects sshd submodules claude]..."; exit 1 ;;
+    *) echo "❌ unknown phase: $1"; echo "usage: $0 [base chsh tools link inject easyeffects zram sshd submodules claude]..."; exit 1 ;;
   esac
 }
 
@@ -193,6 +228,7 @@ if [[ $# -eq 0 ]]; then
   install_tools
   link_configs
   inject_shell
+  setup_zram
   harden_sshd
   init_submodules
   setup_claude
