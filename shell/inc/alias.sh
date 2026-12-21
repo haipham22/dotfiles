@@ -34,9 +34,9 @@ alias dcpdv="docker compose down -v"
 
 # claude
 alias ccl="claude --dangerously-skip-permissions"
-alias cccad="claude --model sonnet --advisor opus --dangerously-skip-permissions"
-alias cccm="claude --dangerously-skip-permissions --teammate-mode=tmux"
 
+# codex
+alias ccd="codex --dangerously-bypass-approvals-and-sandbox"
 # dotfiles maintenance
 alias fix-zim="fix_zim_completion"
 alias macclean="$DOTFILES_DIR/system/mac/cleanup.sh"
