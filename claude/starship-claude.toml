@@ -4,7 +4,6 @@
 #   Context ▓▓░░░░░░░░ 0%
 #   2 CLAUDE.md | 18 rules | 3 MCPs | 19 hooks
 #   CPU 13% | RAM 47.3/96G
-#   ▸▸ auto mode on (shift+tab to cycle) · ← for agents
 "$schema" = "https://starship.rs/config-schema.json"
 
 palette = "claude"
@@ -15,8 +14,7 @@ ${custom.model}[](fg:sep) | [](fg:sep)$directory[](fg:sep) $git_branch$git_statu
 [](bold fg:white)Context [](bold fg:white)${custom.context}   ${custom.usage}
 [](fg:white)${custom.counts}
 ${custom.tools}
-[](fg:white)${custom.sysinfo}
-[](fg:accent)▸▸ auto mode on[](fg:sep)[ \(shift+tab to cycle\)](fg:sep)'''
+[](fg:white)${custom.sysinfo}'''
 
 [palettes.claude]
 model = "white"
